@@ -81,7 +81,7 @@ Copy `.env.example` to `.env.local` to override.
 src/
 ├── main.tsx            Entry point (imports Inter)
 ├── App.tsx             Providers (QueryClient, Tooltip) + RouterProvider + Toaster
-├── index.css           Tailwind directives + WABAG design tokens (DESIGN.md)
+├── index.css           Tailwind directives + WABAG design tokens
 ├── vite-env.d.ts       Vite client + env + fontsource module decl
 ├── lib/
 │   ├── utils.ts        cn(), formatBytes(), formatDate()
@@ -144,7 +144,7 @@ deliberately deferred to avoid destabilizing a fresh scaffold.
 
 ## Design system & the derivable dashboard
 
-The UI follows [`DESIGN.md`](../DESIGN.md): a navy sidebar, light app shell,
+The UI follows the WABAG design system: a navy sidebar, light app shell,
 Inter type with tabular numerals, 12px cards with hairline borders and very
 soft shadows, and a single semantic color palette (info / success / warning /
 extraction / danger / low) used consistently for badges, KPI icon tiles,
@@ -169,9 +169,9 @@ fetch (`src/hooks/use-projects-documents.ts`) — acceptable for modest project
 counts, and it reuses the same query keys as the detail page so the data is
 shared, not double-fetched. Revisit if a summary endpoint is ever added.
 
-### Deliberately omitted from DESIGN.md (no backing API)
+### Deliberately omitted from the design spec (no backing API)
 
-These DESIGN.md components were **removed, not faked**, because the backend
+These design-spec components were **removed, not faked**, because the backend
 exposes nothing to populate them:
 
 - **Sidebar items 2–10** (Templates, Documents, Equipment, Validation, RFQ
@@ -188,7 +188,7 @@ exposes nothing to populate them:
 - **Pipeline Health, Attention Required, Recent Activity, Quick Actions**
   panels — no aggregation / audit / activity endpoints, and no DB tables to
   back them (`audit`, `rfq`, `equipment`, `review` models are empty stubs).
-- **DESIGN.md §11 enhancements** (command palette, density toggle,
+- **Later-phase enhancements** (command palette, density toggle,
   sparklines, dark-mode toggle) — out of scope for this pass.
 
 When any of these land as backend endpoints, add the route + hook and surface

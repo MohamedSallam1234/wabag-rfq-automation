@@ -22,7 +22,6 @@ name = "wabag-rfq-backend"                    # Package name (PyPI identifier)
 version = "0.1.0"                             # Current version (managed by commitizen)
 description = "WABAG RFQ Automation – FastAPI backend"  # Short description
 requires-python = ">=3.12"                    # Minimum Python version (3.12+ for modern features)
-readme = "README_BACKEND.md"                  # Long description file
 
 # Authors - Add anyone who contributes significantly
 authors = [

@@ -1,19 +1,20 @@
-# ── Python ────────────────────────────────────────────────
+# ── Python ───────────────────────────────────────────────
 __pycache__/
 *.py[cod]
-*.egg-info/
-dist/
-build/
-.venv/
-uv.lock
+*$py.class
+*.so
+.Python
 .venv/
 venv/
 env/
 ENV/
 
-.python-version
+# NOTE: uv.lock is ignored, so `backend/uv.lock` is NOT committed and CI
+# re-resolves dependencies on every run. Committing the lockfile is the
+# usual practice for applications — drop this line when you want that.
+uv.lock
 
-# ---- Build / packaging artifacts ----
+# ── Build / packaging artifacts ──────────────────────────
 build/
 dist/
 *.egg-info/
@@ -34,70 +35,45 @@ out/
 *.pem
 *.key
 
-
 # ── IDE ──────────────────────────────────────────────────
 .vscode/
 .idea/
-*.swp
-*.swo
-
 .cursor/
-
-.vscode/
-.idea/
 *.swp
 *.swo
 *~
+
+# ── OS junk ──────────────────────────────────────────────
 .DS_Store
 Thumbs.db
-
-
-# ── OS ───────────────────────────────────────────────────
-.DS_Store
-Thumbs.db
+desktop.ini
 
 # ── Coverage & test artifacts ────────────────────────────
 htmlcov/
 .coverage
-coverage.xml
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-.pytest_cache/
-.coverage
 .coverage.*
-htmlcov/
 coverage.xml
-.tox/
-.nox/
+.pytest_cache/
 .ruff_cache/
 .mypy_cache/
 .dmypy.json
 .pyre/
 .pytype/
+.tox/
+.nox/
 
-# ---- Supabase local ----
+# ── Supabase local ───────────────────────────────────────
 supabase/.temp/
 supabase/.branches/
 
-# ---- Logs / runtime ----
+# ── Logs / runtime ───────────────────────────────────────
 *.log
 logs/
 *.pid
 
-# ---- Local databases / dumps ----
+# ── Local databases / dumps ──────────────────────────────
 *.sqlite
 *.sqlite3
 *.db
 *.dump
 *.sql.gz
-
-# ---- OS junk ----
-.DS_Store
-Thumbs.db
-desktop.ini
