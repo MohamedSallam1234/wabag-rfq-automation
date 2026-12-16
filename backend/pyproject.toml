@@ -241,7 +241,6 @@ enable_error_code = [# Enable specific error codes
 ]
 plugins = [# Third-party plugins
     "pydantic.mypy", # Pydantic model support
-    "sqlalchemy.ext.mypy.plugin", # SQLAlchemy ORM support
 ]
 
 # openpyxl ships no type information (no py.typed); ignore its missing stubs. Both the
