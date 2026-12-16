@@ -1,4 +1,9 @@
-import { GENERATED_DOC_TYPE, type DocumentRead, type Uuid } from "@/lib/api/types";
+import {
+  COMPLIANCE_MATRIX_DOC_TYPE,
+  GENERATED_DOC_TYPE,
+  type DocumentRead,
+  type Uuid,
+} from "@/lib/api/types";
 
 /** Subset of badge variants used for derived status pills. */
 export type StatusVariant = "info" | "success" | "warning" | "outline";
@@ -6,6 +11,21 @@ export type StatusVariant = "info" | "success" | "warning" | "outline";
 /** True for a generated RFQ package document (runtime-only doc_type). */
 export function isRfqPackageDoc(doc: DocumentRead): boolean {
   return doc.doc_type === GENERATED_DOC_TYPE;
+}
+
+/** True for a generated technical compliance matrix (runtime-only doc_type). */
+export function isComplianceMatrixDoc(doc: DocumentRead): boolean {
+  return doc.doc_type === COMPLIANCE_MATRIX_DOC_TYPE;
+}
+
+/**
+ * True for any system-generated output (RFQ Package or Compliance Matrix) —
+ * used for styling. RFQ status/KPIs stay RFQ-only via {@link isRfqPackageDoc}.
+ */
+export function isGeneratedDocType(docType: string | null): boolean {
+  return (
+    docType === GENERATED_DOC_TYPE || docType === COMPLIANCE_MATRIX_DOC_TYPE
+  );
 }
 
 /** Number of documents attached to a project (0 when unknown/loading). */

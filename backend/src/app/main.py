@@ -16,6 +16,7 @@ from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.database import ping_db
 from app.core.supabase import create_supabase_client
+from app.services.compliance.llm import build_tcm_router
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     ) as open_router:
         app.state.open_router = open_router
         app.state.llm_router = build_router(settings, open_router)
+        app.state.tcm_router = build_tcm_router(settings, open_router)
         supabase = await create_supabase_client(settings)
         app.state.supabase = supabase
         app.state.storage = supabase.storage

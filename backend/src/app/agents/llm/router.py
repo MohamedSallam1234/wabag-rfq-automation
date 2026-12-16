@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncIterator
-from typing import cast
+from collections.abc import AsyncIterator, Mapping
+from typing import Any, cast
 
 import httpx
 from openrouter import OpenRouter
@@ -18,13 +18,17 @@ from openrouter.components import (
 from openrouter.errors import NoResponseError, OpenRouterError
 from pydantic import ValidationError
 
-from app.core.config import LLMReasoningEffort, Settings
+from app.agents.llm.capabilities import supports_structured_outputs
+from app.core.config import LLMReasoningEffort, Settings, StructuredOutputMode
 
 logger = logging.getLogger(__name__)
 
 _HTTP_REQUEST_TIMEOUT = 408
 _HTTP_RATE_LIMITED = 429
 _HTTP_SERVER_ERROR = 500
+# Statuses OpenRouter returns when a request's ``response_format`` cannot be honoured (no endpoint
+# supports the required parameters, or the provider rejects the schema).
+_SCHEMA_REJECTED_STATUSES = frozenset({400, 404})
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -38,6 +42,11 @@ class LLMTransientError(Exception):
 
 class LLMFatalError(Exception):
     """Unrecoverable error (4xx other than 429) — the request itself is broken."""
+
+    def __init__(self, message: str, status_code: int | None = None) -> None:
+        """Keep the HTTP-style status (when there is one) so callers can tell 4xx causes apart."""
+        super().__init__(message)
+        self.status_code = status_code
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -58,17 +67,27 @@ class ClaudeClient:
         model: str,
         rules: list[str],
         reasoning_effort: LLMReasoningEffort = "none",
+        json_schema: Mapping[str, Any] | None = None,
+        structured_output: StructuredOutputMode = "auto",
     ) -> None:
         """Bind the client to a shared :class:`OpenRouter` SDK instance and one model.
 
         ``reasoning_effort`` enables extended thinking on every call (OpenRouter ``reasoning``);
         ``"none"`` leaves thinking off. No client-side request timeout is set: calls are
         long-running streams and OpenRouter enforces its own server-side timeout.
+
+        ``json_schema`` (``{name, schema, strict}``) is sent as a structured-output
+        ``response_format`` according to ``structured_output``: ``"auto"`` only when OpenRouter
+        lists the model as supporting structured outputs, ``"on"`` always, ``"off"`` never.
+        Without a schema the request is unchanged.
         """
         self._open_router = open_router
         self._model = model
         self._rules = rules
         self._reasoning_effort = reasoning_effort
+        self._json_schema = json_schema
+        self._structured_output = structured_output
+        self._schema_rejected = False
 
     @property
     def model(self) -> str:
@@ -85,7 +104,7 @@ class ClaudeClient:
         message = f"{self._model} returned {code}: {detail[:200]}"
         if code in {_HTTP_RATE_LIMITED, _HTTP_REQUEST_TIMEOUT} or code >= _HTTP_SERVER_ERROR:
             return LLMTransientError(message)
-        return LLMFatalError(message)
+        return LLMFatalError(message, status_code=code)
 
     def _accumulate_chunk(
         self, chunk: ChatStreamChunk, parts: list[str], reasoning_parts: list[str]
@@ -124,6 +143,9 @@ class ClaudeClient:
     ) -> str:
         """Send a user message and return the assistant's text response.
 
+        When the JSON schema is enforced and the request is refused with a 400/404, the call is
+        retried once without it and the schema is not sent again by this client.
+
         Raises:
             LLMTransientError: Timeouts, 429, 5xx, a transient in-stream error, an undecodable
                 stream chunk, or a completion with neither content nor reasoning text.
@@ -145,6 +167,50 @@ class ClaudeClient:
         reasoning: ReasoningConfigTypedDict | None = (
             None if self._reasoning_effort == "none" else {"effort": self._reasoning_effort}
         )
+        structured = await self._use_structured_output()
+        if self._json_schema is not None:
+            logger.info(
+                "%s: structured output %s", self._model, "enforced" if structured else "not used"
+            )
+        try:
+            return await self._stream(messages, reasoning, structured=structured)
+        except LLMFatalError as exc:
+            if not structured or exc.status_code not in _SCHEMA_REJECTED_STATUSES:
+                raise
+            # The catalogue said the model supports structured outputs but the request was refused
+            # (e.g. its endpoints changed since the lookup): stop sending the schema and retry once.
+            logger.warning(
+                "%s rejected the structured-output request, retrying without: %s", self._model, exc
+            )
+            self._schema_rejected = True
+            return await self._stream(messages, reasoning, structured=False)
+
+    async def _use_structured_output(self) -> bool:
+        """Decide whether this call sends the JSON schema as a ``response_format``."""
+        if self._json_schema is None or self._schema_rejected or self._structured_output == "off":
+            return False
+        if self._structured_output == "on":
+            return True
+        return await supports_structured_outputs(self._open_router, self._model)
+
+    async def _stream(
+        self,
+        messages: list[ChatMessagesTypedDict],
+        reasoning: ReasoningConfigTypedDict | None,
+        *,
+        structured: bool,
+    ) -> str:
+        """Stream one completion and return its text (see :meth:`ask` for the errors raised)."""
+        # ``require_parameters`` makes OpenRouter route only to endpoints that honour the schema,
+        # instead of silently dropping ``response_format`` on those that don't.
+        schema_kwargs: dict[str, Any] = (
+            {
+                "response_format": {"type": "json_schema", "json_schema": self._json_schema},
+                "provider": {"require_parameters": True},
+            }
+            if structured
+            else {}
+        )
         # Always stream and accumulate the content deltas: with extended thinking enabled a single
         # generation can exceed the provider's non-streaming window. Reasoning/thinking models
         # stream their answer via the reasoning channel with ``content`` empty, so we keep it as a
@@ -160,6 +226,7 @@ class ClaudeClient:
                     messages=messages,
                     reasoning=reasoning,
                     stream=True,
+                    **schema_kwargs,
                 ),
             )
             async for chunk in stream:

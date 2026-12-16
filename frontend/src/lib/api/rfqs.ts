@@ -10,8 +10,9 @@ import type { RfqGenerationResponse, Uuid } from "./types";
  * persists it as a Document row (doc_type = "RFQ Package").
  *
  * This call is SYNCHRONOUS and long-running — several LLM calls in series can
- * take 5–30 minutes (backend LLM_TIMEOUT_S ceiling is 1800s). There is no
- * background-job endpoint yet, so the request stays open for the whole run.
+ * take 5–30 minutes (no client-side timeout; OpenRouter enforces its own).
+ * There is no background-job endpoint yet, so the request stays open for the
+ * whole run.
  */
 export function generateRfq(
   projectId: Uuid,

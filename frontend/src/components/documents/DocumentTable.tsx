@@ -26,11 +26,8 @@ import { OverrideClassDialog } from "./OverrideClassDialog";
 import { useDeleteDocument } from "@/hooks/use-documents";
 import { getDocument } from "@/lib/api/documents";
 import { ApiError } from "@/lib/api/client";
-import {
-  GENERATED_DOC_TYPE,
-  type DocumentRead,
-  type Uuid,
-} from "@/lib/api/types";
+import type { DocumentRead, Uuid } from "@/lib/api/types";
+import { isGeneratedDocType } from "@/lib/derive";
 import { cn, formatBytes, formatDate } from "@/lib/utils";
 
 interface DocumentTableProps {
@@ -128,7 +125,7 @@ export function DocumentTable({
 
           {!isLoading &&
             documents?.map((doc) => {
-              const isGenerated = doc.doc_type === GENERATED_DOC_TYPE;
+              const isGenerated = isGeneratedDocType(doc.doc_type);
               const pagesOrSheets =
                 doc.page_count != null
                   ? `${doc.page_count}p`

@@ -1,0 +1,105 @@
+{
+  "name": "tcm_matrix",
+  "strict": true,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "note": {
+        "type": "string"
+      },
+      "vendors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "rows": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "section": {
+              "type": "string"
+            },
+            "s_no": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "uom": {
+              "type": "string"
+            },
+            "requirement": {
+              "type": "string"
+            },
+            "evaluations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "vendor": {
+                    "type": "string"
+                  },
+                  "offer": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "Comply",
+                      "Review",
+                      "Non-Comply",
+                      "N/A"
+                    ]
+                  },
+                  "reasoning": {
+                    "type": "string"
+                  },
+                  "remarks": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "confidence": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "vendor",
+                  "offer",
+                  "status",
+                  "reasoning",
+                  "remarks",
+                  "source",
+                  "confidence"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "section",
+            "s_no",
+            "description",
+            "uom",
+            "requirement",
+            "evaluations"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "title",
+      "note",
+      "vendors",
+      "rows"
+    ],
+    "additionalProperties": false
+  }
+}

@@ -32,8 +32,8 @@ Flow:
 
 1. Validate + convert the uploaded template to Markdown in-memory (reuses the F-01 intake pipeline);
    the template is **transient** — never persisted.
-2. Resolve the source set: every project source document (excludes previously-generated
-   `RFQ Package` outputs), each downloaded from storage and decoded to Markdown. Each source carries
+2. Resolve the source set: every project source document (excludes generated outputs —
+   `RFQ Package` and `Compliance Matrix` documents, see `services/outputs.py`), each downloaded from storage and decoded to Markdown. Each source carries
    a **precedence tier** (see `services/rfq/precedence.py`). A project with no source documents is a
    `422`.
 3. **Map (parallel):** one LLM call per source document extracts only the template fields that

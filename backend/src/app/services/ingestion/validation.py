@@ -18,6 +18,7 @@ import os
 import re
 import tempfile
 import uuid
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
@@ -156,6 +157,44 @@ async def _slim_xls(tmp_path: str) -> tuple[bytes, list[str]]:
     return markdown.encode("utf-8"), sheet_names
 
 
+@contextlib.asynccontextmanager
+async def spool_upload(
+    file: UploadFile, *, ext: str, settings: Settings, check_magic: bool = True
+) -> AsyncIterator[str]:
+    """Stream an upload to a temp file (size-capped, magic-checked); yield its path; delete it.
+
+    The incoming-size cap (``MAX_UPLOAD_SIZE_MB``) is enforced while streaming, so RAM stays
+    bounded. ``check_magic=False`` skips the magic-byte sniff for plain-text types (``.md`` /
+    ``.txt``) that have no signature. The temp file is always removed when the block exits.
+
+    Raises:
+        UploadValidationError: 413 (too large) or 422 (magic bytes do not match ``ext``).
+    """
+    max_incoming = settings.MAX_UPLOAD_SIZE_MB * _BYTES_PER_MB
+    fd, tmp_path = tempfile.mkstemp(suffix=ext)
+    os.close(fd)
+    try:
+        incoming_size = 0
+        head = b""
+        async with await anyio.open_file(tmp_path, "wb") as buffer:
+            while chunk := await file.read(_READ_CHUNK_SIZE):
+                incoming_size += len(chunk)
+                if incoming_size > max_incoming:
+                    raise UploadValidationError(
+                        413, f"File exceeds the {settings.MAX_UPLOAD_SIZE_MB} MB limit"
+                    )
+                if len(head) < SNIFF_LENGTH:
+                    head += chunk[: SNIFF_LENGTH - len(head)]
+                await buffer.write(chunk)
+
+        if check_magic and not magic_matches_extension(head, ext):
+            raise UploadValidationError(422, f"File content is not a valid {ext} file")
+        yield tmp_path
+    finally:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp_path)
+
+
 async def validate_upload_bytes(
     file: UploadFile, *, ext: str, settings: Settings
 ) -> ValidatedUpload:
@@ -178,26 +217,7 @@ async def validate_upload_bytes(
     Raises:
         UploadValidationError: 413 (too large), or 422 (magic mismatch / unparseable / no text).
     """
-    max_incoming = settings.MAX_UPLOAD_SIZE_MB * _BYTES_PER_MB
-    fd, tmp_path = tempfile.mkstemp(suffix=ext)
-    os.close(fd)
-    try:
-        incoming_size = 0
-        head = b""
-        async with await anyio.open_file(tmp_path, "wb") as buffer:
-            while chunk := await file.read(_READ_CHUNK_SIZE):
-                incoming_size += len(chunk)
-                if incoming_size > max_incoming:
-                    raise UploadValidationError(
-                        413, f"File exceeds the {settings.MAX_UPLOAD_SIZE_MB} MB limit"
-                    )
-                if len(head) < SNIFF_LENGTH:
-                    head += chunk[: SNIFF_LENGTH - len(head)]
-                await buffer.write(chunk)
-
-        if not magic_matches_extension(head, ext):
-            raise UploadValidationError(422, f"File content is not a valid {ext} file")
-
+    async with spool_upload(file, ext=ext, settings=settings) as tmp_path:
         # Every supported type is slimmed to a Markdown artifact (stored as ``.md``). Only the
         # extracted metadata differs: page_count for PDFs, sheet_names for spreadsheets.
         page_count: int | None = None
@@ -227,6 +247,3 @@ async def validate_upload_bytes(
             stored_ext=stored_ext,
             content_type=content_type,
         )
-    finally:
-        with contextlib.suppress(OSError):
-            os.unlink(tmp_path)

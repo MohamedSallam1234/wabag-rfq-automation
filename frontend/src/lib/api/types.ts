@@ -3,9 +3,9 @@
  * Field names and nullability match the JSON the API returns — these are the
  * source of truth for the frontend's view of the data model.
  *
- * Backend has only two real tables (Project, Document). "RFQ Package" is a
- * Document row with doc_type = "RFQ Package"; per-field confidence/audit data
- * lives inside the generated .xlsx, not a JSON endpoint.
+ * Backend has only two real tables (Project, Document). "RFQ Package" and
+ * "Compliance Matrix" are Document rows with that doc_type; per-field
+ * confidence/audit data lives inside the generated .xlsx, not a JSON endpoint.
  */
 
 /** ISO 8601 timestamp string, e.g. "2026-06-20T10:30:00Z". */
@@ -112,4 +112,53 @@ export interface RfqSummary {
 export interface RfqGenerationResponse {
   document: DocumentRead;
   summary: RfqSummary;
+}
+
+/**
+ * Runtime-only doc_type stamped on generated technical compliance matrices
+ * (backend services/outputs.py). Like RFQ Packages, these are never used as
+ * source material for RFQ generation.
+ */
+export const COMPLIANCE_MATRIX_DOC_TYPE = "Compliance Matrix" as const;
+
+/**
+ * Offer formats the compliance matrix accepts (backend
+ * ALLOWED_OFFER_EXTENSIONS). Offers are converted in memory and never stored.
+ */
+export const OFFER_EXTENSIONS = [
+  ".pdf",
+  ".docx",
+  ".xlsx",
+  ".xls",
+  ".md",
+  ".txt",
+] as const;
+
+/** Backend TCM_MAX_VENDORS default. */
+export const MAX_COMPLIANCE_VENDORS = 6;
+
+/** Per-vendor status counts (backend schemas/compliance.py). */
+export interface ComplianceVendorSummary {
+  vendor: string;
+  comply: number;
+  review: number;
+  non_comply: number;
+  na: number;
+}
+
+/** Headline figures for a generated compliance matrix. */
+export interface ComplianceSummary {
+  title: string;
+  note: string;
+  rows_total: number;
+  vendors: ComplianceVendorSummary[];
+  /** True when the backend had to repair the model's coverage. */
+  coverage_repaired: boolean;
+  coverage_note: string | null;
+}
+
+/** POST /api/v1/projects/:id/compliance-matrices response. */
+export interface ComplianceMatrixResponse {
+  document: DocumentRead;
+  summary: ComplianceSummary;
 }

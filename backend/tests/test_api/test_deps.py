@@ -54,6 +54,14 @@ def test_get_router_returns_app_state() -> None:
     assert deps.get_router(request) is sentinel
 
 
+def test_get_tcm_router_returns_app_state() -> None:
+    """get_tcm_router returns the compliance-matrix LLM router attached to app.state."""
+    sentinel = object()
+    request = MagicMock()
+    request.app.state.tcm_router = sentinel
+    assert deps.get_tcm_router(request) is sentinel
+
+
 def test_get_storage_returns_app_state() -> None:
     """get_storage returns the storage client attached to app.state."""
     sentinel = object()
