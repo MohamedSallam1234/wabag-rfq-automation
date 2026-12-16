@@ -36,6 +36,11 @@ def get_router(request: Request) -> LLMRouter:
     return cast(LLMRouter, request.app.state.llm_router)
 
 
+def get_tcm_router(request: Request) -> LLMRouter:
+    """Return the compliance-matrix LLM router (TCM system prompt) attached at startup."""
+    return cast(LLMRouter, request.app.state.tcm_router)
+
+
 def get_storage(request: Request) -> AsyncStorageClient:
     """Return the process-wide Supabase storage client attached to the app at startup."""
     return cast(AsyncStorageClient, request.app.state.storage)

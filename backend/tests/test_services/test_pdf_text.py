@@ -12,7 +12,12 @@ from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Table, TableStyle
 
-from app.services.ingestion.pdf_text import NoExtractableTextError, extract_pdf_markdown
+from app.services.ingestion import pdf_text
+from app.services.ingestion.pdf_text import (
+    NoExtractableTextError,
+    extract_pdf_markdown,
+    extract_pdf_pages,
+)
 
 
 # --------------------------------------------------------------------------- #
@@ -112,3 +117,59 @@ def test_textless_multipage_pdf_raises_no_extractable_text(blank_pdf_multipage: 
     # bail out before the expensive table detector runs).
     with pytest.raises(NoExtractableTextError):
         extract_pdf_markdown(blank_pdf_multipage)
+
+
+# --------------------------------------------------------------------------- #
+# extract_pdf_pages (+ recovery of pages pymupdf4llm drops)
+# --------------------------------------------------------------------------- #
+def test_extract_pdf_pages_splits_per_page(two_page_pdf: str) -> None:
+    pages, page_count = extract_pdf_pages(two_page_pdf)
+    assert page_count == 2
+    assert len(pages) == 2
+    assert all("P-101" in page for page in pages)
+
+
+def test_dropped_page_is_recovered(two_page_pdf: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    real = pdf_text.pymupdf4llm.to_markdown
+
+    def dropping(doc: object, **kwargs: object) -> list[dict[str, object]]:
+        chunks = real(doc, **kwargs)
+        if not kwargs.get("ignore_graphics"):
+            chunks[1]["text"] = ""  # simulate the vector-background page coming back empty
+        return chunks  # type: ignore[no-any-return]
+
+    monkeypatch.setattr(pdf_text.pymupdf4llm, "to_markdown", dropping)
+    pages, _ = extract_pdf_pages(two_page_pdf)
+    assert "P-101" in pages[1]
+    markdown, _ = extract_pdf_markdown(two_page_pdf)
+    assert markdown.count("P-101") == 2
+
+
+def test_falls_back_to_text_layer_when_retry_also_fails(
+    two_page_pdf: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = pdf_text.pymupdf4llm.to_markdown
+
+    def always_dropping(doc: object, **kwargs: object) -> list[dict[str, object]]:
+        chunks = real(doc, **kwargs)
+        chunks[-1]["text"] = ""
+        return chunks  # type: ignore[no-any-return]
+
+    monkeypatch.setattr(pdf_text.pymupdf4llm, "to_markdown", always_dropping)
+    pages, _ = extract_pdf_pages(two_page_pdf)
+    assert "P-101" in pages[1]  # plain get_text("text") fallback
+
+
+def test_intact_pages_are_not_reconverted(
+    two_page_pdf: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = pdf_text.pymupdf4llm.to_markdown
+    calls: list[dict[str, object]] = []
+
+    def counting(doc: object, **kwargs: object) -> object:
+        calls.append(kwargs)
+        return real(doc, **kwargs)
+
+    monkeypatch.setattr(pdf_text.pymupdf4llm, "to_markdown", counting)
+    extract_pdf_pages(two_page_pdf)
+    assert len(calls) == 1

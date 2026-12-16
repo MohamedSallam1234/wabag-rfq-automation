@@ -2,7 +2,6 @@
 
 import asyncio
 import logging
-import re
 import uuid
 from typing import Annotated
 
@@ -15,14 +14,17 @@ from storage3.utils import StorageException
 from app.agents.llm.router import LLMFatalError, LLMRouter, LLMTransientError
 from app.api.deps import get_db, get_router, get_storage, load_project_or_404
 from app.core.config import Settings, get_settings
-from app.models.document import DocTypeSource, Document, RetentionPolicy
+from app.models.document import Document
 from app.schemas.document import DocumentRead
 from app.schemas.rfq import RFQGenerationResponse
-from app.services.ingestion.filetype import canonical_content_type, normalize_extension
-from app.services.ingestion.validation import (
-    UploadValidationError,
-    plan_storage_path,
-    validate_upload_bytes,
+from app.services.ingestion.filetype import normalize_extension
+from app.services.ingestion.validation import UploadValidationError, validate_upload_bytes
+from app.services.outputs import (
+    GENERATED_DOC_TYPES,
+    RFQ_PACKAGE_DOC_TYPE,
+    OutputStorageError,
+    slug,
+    store_generated_xlsx,
 )
 from app.services.rfq.generator import (
     RFQGenerationError,
@@ -41,14 +43,8 @@ Storage = Annotated[AsyncStorageClient, Depends(get_storage)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
 Llm = Annotated[LLMRouter, Depends(get_router)]
 
-#: ``doc_type`` stamped on generated RFQ outputs (also used to exclude them from source context).
-GENERATED_DOC_TYPE = "RFQ Package"
-_XLSX_FALLBACK_MIME = "application/octet-stream"
-
-
-def _slug(text: str) -> str:
-    """Slugify a name into a filesystem/key-safe stem (alphanumerics + underscores)."""
-    return re.sub(r"[^A-Za-z0-9]+", "_", text).strip("_") or "equipment"
+#: ``doc_type`` stamped on generated RFQ outputs (kept as an alias for existing imports).
+GENERATED_DOC_TYPE = RFQ_PACKAGE_DOC_TYPE
 
 
 def _doc_label(filename: str, doc_type: str | None) -> str:
@@ -82,7 +78,7 @@ async def _download_source(
     status_code=status.HTTP_201_CREATED,
     response_model=RFQGenerationResponse,
 )
-async def generate_project_rfq(  # noqa: PLR0915
+async def generate_project_rfq(
     project_id: uuid.UUID,
     db: DbSession,
     storage: Storage,
@@ -124,7 +120,8 @@ async def generate_project_rfq(  # noqa: PLR0915
     # stored document's Markdown concurrently.
     stmt = select(Document).where(
         Document.project_id == project_id,
-        or_(Document.doc_type.is_(None), Document.doc_type != GENERATED_DOC_TYPE),
+        # Generated outputs (RFQ Packages, Compliance Matrices) are never source material.
+        or_(Document.doc_type.is_(None), Document.doc_type.not_in(GENERATED_DOC_TYPES)),
     )
     db_documents = (await db.execute(stmt)).scalars().all()
     # Release the pooled DB connection before the multi-minute generation below: holding it
@@ -179,49 +176,20 @@ async def generate_project_rfq(  # noqa: PLR0915
             status.HTTP_502_BAD_GATEWAY, "The model returned an invalid RFQ"
         ) from exc
 
-    document_id = uuid.uuid4()
-    stem = _slug(equipment)
-    xlsx_mime = canonical_content_type(".xlsx") or _XLSX_FALLBACK_MIME
-    storage_path = plan_storage_path(project.id, document_id, f"RFQ_{stem}", ".xlsx")
     try:
-        await storage.from_(bucket).upload(storage_path, xlsx_bytes, {"content-type": xlsx_mime})
-    except StorageException as exc:
-        logger.warning("failed to store generated RFQ %s: %s", storage_path, exc)
+        document = await store_generated_xlsx(
+            db=db,
+            storage=storage,
+            bucket=bucket,
+            project_id=project.id,
+            stem=f"RFQ_{slug(equipment)}",
+            data=xlsx_bytes,
+            doc_type=GENERATED_DOC_TYPE,
+        )
+    except OutputStorageError as exc:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY, "Could not store the generated RFQ"
         ) from exc
-
-    document = Document(
-        id=document_id,
-        project_id=project.id,
-        original_filename=f"RFQ_{stem}.xlsx",
-        storage_bucket=bucket,
-        storage_path=storage_path,
-        content_type=xlsx_mime,
-        size_bytes=len(xlsx_bytes),
-        page_count=None,
-        sheet_names=None,
-        doc_type=GENERATED_DOC_TYPE,
-        doc_type_source=DocTypeSource.AUTO,
-        retention=RetentionPolicy.PERSISTENT,
-    )
-    db.add(document)
-    try:
-        await db.flush()
-        await db.refresh(document)
-    except Exception:
-        # The object is uploaded but the row failed to persist; remove the orphan so
-        # storage and DB stay consistent (best-effort — log if cleanup also fails).
-        try:
-            await storage.from_(bucket).remove([storage_path])
-        except StorageException as cleanup_exc:
-            logger.warning(
-                "failed to remove orphaned RFQ object %s/%s after persist failure: %s",
-                bucket,
-                storage_path,
-                cleanup_exc,
-            )
-        raise
     return RFQGenerationResponse(
         document=DocumentRead.model_validate(document), summary=summarize(generation)
     )

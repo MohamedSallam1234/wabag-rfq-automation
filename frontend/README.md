@@ -97,7 +97,8 @@ src/
 │   ├── dashboard/      KpiCard, ProjectsTable
 │   ├── projects/       CreateProjectDialog
 │   ├── documents/      DocumentUpload, DocumentTable, ClassificationBadge, OverrideClassDialog
-│   └── rfqs/           GenerateRfqDialog, RfqSummaryCard
+│   ├── rfqs/           GenerateRfqDialog, RfqSummaryCard
+│   └── compliance/     GenerateComplianceDialog, VendorOfferCard, ComplianceSummaryCard
 └── routes/
     ├── NotFoundPage.tsx
     └── projects/       ProjectsPage (dashboard), ProjectDetailPage
@@ -109,16 +110,44 @@ thrown as `ApiError` with `status`, `detail`, and the parsed body. No axios.
 
 **Server state** — TanStack Query. Mutations invalidate the right query keys
 (e.g. uploading a document invalidates the project's document list; generating
-an RFQ does too, because it creates a new `doc_type="RFQ Package"` row).
+an RFQ does too, because it creates a new `doc_type="RFQ Package"` row; so does
+generating a compliance matrix, which creates a `doc_type="Compliance Matrix"`
+row).
 
 ## RFQ generation is long-running
 
 `POST /api/v1/projects/:id/rfqs` is **synchronous** and runs map-reduce LLM
 calls over the project's documents. A single generation can take **5–30
-minutes** (the backend's `LLM_TIMEOUT_S` ceiling is 1800s). The generation
-dialog warns about this up front and shows a spinner while the request is
-open — keep the dialog open until it finishes. There is no background-job
-endpoint yet (a documented backend follow-up, see SRS §F-06).
+minutes** (there is no client-side timeout; OpenRouter enforces its own). The
+generation dialog warns about this up front and shows a spinner while the
+request is open — keep the dialog open until it finishes. There is no
+background-job endpoint yet (a documented backend follow-up, see SRS §F-06).
+
+## Compliance matrix
+
+The **Compliance Matrix** button (next to Generate RFQ) opens
+`GenerateComplianceDialog`:
+
+1. Choose the RFQ — no other project document is used:
+   - **Generated RFQ Package**: pick one of the project's packages (the
+     default when the project has any), or
+   - **Upload RFQ file**: e.g. a reviewed and corrected RFQ (PDF, Word,
+     Excel, Markdown or text). It is used for this run only and never stored.
+     This is the only option while the project has no RFQ Package.
+2. Add up to 6 vendors, each with a name and its offer files (PDF, Word,
+   Excel, Markdown or text; several per vendor). Offers are sent with the
+   request, converted in memory and **discarded** — never stored or
+   classified.
+3. `POST /api/v1/projects/:id/compliance-matrices` makes **one** long LLM
+   evaluation (typically 10–30 minutes). The dialog cannot be closed while it
+   runs.
+4. The result card shows Comply / Review / Non-Comply / N/A counts per vendor;
+   the full `.xlsx` matrix (offer, reasoning, remarks, vendor source with PDF
+   page, confidence) is added to the Documents table for download.
+
+Client-side checks mirror the backend's (`src/lib/compliance-form.ts`): an RFQ
+package selected or an RFQ file chosen, unique non-blank vendor names without
+`" < >`, at least one file per vendor, and only supported file types.
 
 ## Known dev-only advisories
 

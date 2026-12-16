@@ -410,3 +410,145 @@ async def test_router_raises_when_both_primary_and_fallback_fail_transiently() -
 
     with pytest.raises(LLMTransientError):
         await _router(primary, fallback).ask("hi")
+
+
+# ─────────────────────────── Section D: structured outputs ───────────────────
+
+_SCHEMA = {"name": "tcm_matrix", "strict": True, "schema": {"type": "object"}}
+
+
+def _schema_client(
+    mode: str = "auto",
+    *,
+    side_effect: list[object] | None = None,
+) -> tuple[ClaudeClient, AsyncMock]:
+    """Build a ClaudeClient carrying a JSON schema; ``side_effect`` scripts successive calls."""
+    fake_send = AsyncMock()
+    if side_effect is not None:
+        fake_send.side_effect = side_effect
+    else:
+        fake_send.side_effect = lambda **_: _ok_result("{}")
+    fake_open_router = MagicMock()
+    fake_open_router.chat.send_async = fake_send
+    client = ClaudeClient(
+        open_router=fake_open_router,
+        model="openai/gpt-5.5",
+        rules=DEFAULT_TEST_RULES,
+        json_schema=_SCHEMA,
+        structured_output=mode,  # type: ignore[arg-type]
+    )
+    return client, fake_send
+
+
+def _patch_capability(monkeypatch: pytest.MonkeyPatch, supported: bool) -> AsyncMock:
+    lookup = AsyncMock(return_value=supported)
+    monkeypatch.setattr("app.agents.llm.router.supports_structured_outputs", lookup)
+    return lookup
+
+
+def _assert_structured(kwargs: dict[str, object]) -> None:
+    assert kwargs["response_format"] == {"type": "json_schema", "json_schema": _SCHEMA}
+    assert kwargs["provider"] == {"require_parameters": True}
+
+
+def _assert_free_text(kwargs: dict[str, object]) -> None:
+    assert "response_format" not in kwargs
+    assert "provider" not in kwargs
+
+
+async def test_client_without_schema_sends_no_structured_output_params(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    lookup = _patch_capability(monkeypatch, True)
+    client, fake_send = _make_client()
+
+    await client.ask("hi")
+
+    # The RFQ path is unchanged: exactly the four parameters it always sent, and no lookup.
+    assert set(fake_send.call_args.kwargs) == {"model", "messages", "reasoning", "stream"}
+    lookup.assert_not_awaited()
+
+
+async def test_auto_enforces_schema_on_a_supporting_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    lookup = _patch_capability(monkeypatch, True)
+    client, fake_send = _schema_client("auto")
+
+    assert await client.ask("hi") == "{}"
+
+    _assert_structured(fake_send.call_args.kwargs)
+    assert lookup.call_args.args[1] == "openai/gpt-5.5"
+
+
+async def test_auto_keeps_free_text_on_an_unsupporting_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_capability(monkeypatch, False)
+    client, fake_send = _schema_client("auto")
+
+    await client.ask("hi")
+
+    _assert_free_text(fake_send.call_args.kwargs)
+
+
+async def test_on_enforces_schema_without_a_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
+    lookup = _patch_capability(monkeypatch, False)
+    client, fake_send = _schema_client("on")
+
+    await client.ask("hi")
+
+    _assert_structured(fake_send.call_args.kwargs)
+    lookup.assert_not_awaited()
+
+
+async def test_off_never_sends_the_schema(monkeypatch: pytest.MonkeyPatch) -> None:
+    lookup = _patch_capability(monkeypatch, True)
+    client, fake_send = _schema_client("off")
+
+    await client.ask("hi")
+
+    _assert_free_text(fake_send.call_args.kwargs)
+    lookup.assert_not_awaited()
+
+
+@pytest.mark.parametrize("status", [400, 404])
+async def test_rejected_schema_is_retried_once_without_it(
+    monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    _patch_capability(monkeypatch, True)
+    client, fake_send = _schema_client(
+        "auto",
+        side_effect=[_http_error(status), _ok_result("free"), _ok_result("again")],
+    )
+
+    assert await client.ask("hi") == "free"
+    first, retry = (call.kwargs for call in fake_send.call_args_list)
+    _assert_structured(first)
+    _assert_free_text(retry)
+
+    # The client remembers the rejection and stops sending the schema.
+    assert await client.ask("hi") == "again"
+    _assert_free_text(fake_send.call_args.kwargs)
+    assert fake_send.await_count == 3
+
+
+async def test_other_fatal_errors_are_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_capability(monkeypatch, True)
+    client, fake_send = _schema_client("auto", side_effect=[_http_error(401)])
+
+    with pytest.raises(LLMFatalError) as exc_info:
+        await client.ask("hi")
+
+    assert exc_info.value.status_code == 401
+    assert fake_send.await_count == 1
+
+
+async def test_free_text_fatal_error_is_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_capability(monkeypatch, False)
+    client, fake_send = _schema_client("auto", side_effect=[_http_error(400)])
+
+    with pytest.raises(LLMFatalError):
+        await client.ask("hi")
+
+    assert fake_send.await_count == 1

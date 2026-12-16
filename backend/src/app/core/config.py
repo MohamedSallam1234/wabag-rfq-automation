@@ -13,6 +13,8 @@ AppEnv = Literal["local", "dev", "test", "prod"]
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 # Extended-thinking ("reasoning") effort passed to OpenRouter; "none" disables thinking.
 LLMReasoningEffort = Literal["none", "minimal", "low", "medium", "high", "xhigh"]
+# Whether a JSON-schema ``response_format`` is sent: "auto" asks OpenRouter per model.
+StructuredOutputMode = Literal["auto", "on", "off"]
 
 _SYSTEM_PROMPT_FILE = Path(__file__).resolve().parents[1] / "agents" / "llm" / "system_prompt.md"
 
@@ -95,6 +97,23 @@ class Settings(BaseSettings):
         default_factory=_default_system_rules,
     )
 
+    # Technical Compliance Matrix (generated RFQ vs vendor offers; one LLM call per matrix).
+    # "high" is a native effort level on both GLM (low/high/max, reasoning always on) and Claude;
+    # OpenRouter silently remaps a level a model does not support.
+    TCM_REASONING_EFFORT: LLMReasoningEffort = "high"
+    # Enforce the matrix JSON schema (structured outputs) on models whose OpenRouter endpoints
+    # support it; "auto" checks the model catalogue, "on" always sends it, "off" never does.
+    TCM_STRUCTURED_OUTPUT: StructuredOutputMode = "auto"
+    TCM_MAX_VENDORS: int = Field(default=6, ge=1)
+    TCM_MAX_OFFER_FILES: int = Field(default=30, ge=1)
+    # Cap on the assembled RFQ + offers Markdown (~4 chars/token → ~500k tokens), well inside the
+    # 1M-token context of the configured models, so oversized packages fail fast with a 413.
+    TCM_MAX_INPUT_CHARS: int = Field(default=2_000_000, ge=1)
+    # Offer files are converted in memory and never stored, so plain text formats are allowed too.
+    ALLOWED_OFFER_EXTENSIONS: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: [".pdf", ".docx", ".xlsx", ".xls", ".md", ".txt"],
+    )
+
     @field_validator("SYSTEM_RULES", mode="before")
     @classmethod
     def _split_system_rules(cls, value: str | list[str]) -> list[str]:
@@ -111,7 +130,7 @@ class Settings(BaseSettings):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
 
-    @field_validator("ALLOWED_UPLOAD_EXTENSIONS", mode="before")
+    @field_validator("ALLOWED_UPLOAD_EXTENSIONS", "ALLOWED_OFFER_EXTENSIONS", mode="before")
     @classmethod
     def _split_allowed_extensions(cls, value: str | list[str]) -> list[str]:
         """Parse a comma-separated env value into normalized lowercase, dotted extensions."""
@@ -123,7 +142,7 @@ class Settings(BaseSettings):
                 continue
             normalized.append(ext if ext.startswith(".") else f".{ext}")
         if not normalized:
-            raise ValueError("ALLOWED_UPLOAD_EXTENSIONS must contain at least one extension")
+            raise ValueError("an allowed-extensions list must contain at least one extension")
         return normalized
 
 

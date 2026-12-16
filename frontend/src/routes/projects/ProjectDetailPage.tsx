@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DocumentUpload } from "@/components/documents/DocumentUpload";
 import { DocumentTable } from "@/components/documents/DocumentTable";
 import { GenerateRfqDialog } from "@/components/rfqs/GenerateRfqDialog";
+import { GenerateComplianceDialog } from "@/components/compliance/GenerateComplianceDialog";
 
 import { useProject } from "@/hooks/use-projects";
 import { useDocuments } from "@/hooks/use-documents";
@@ -65,7 +66,12 @@ export function ProjectDetailPage() {
           )}
           <p className="text-sm text-text-muted">{subtitle}</p>
         </div>
-        {projectId && <GenerateRfqDialog projectId={projectId} />}
+        {projectId && (
+          <div className="flex flex-wrap gap-2">
+            <GenerateRfqDialog projectId={projectId} />
+            <GenerateComplianceDialog projectId={projectId} />
+          </div>
+        )}
       </div>
 
       <Card>

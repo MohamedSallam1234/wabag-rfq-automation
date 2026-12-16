@@ -50,9 +50,11 @@ def test_settings_normalizes_allowed_extensions() -> None:
         SUPABASE_SECRET_KEY="service",  # pragma: allowlist secret
         OPENROUTER_API_KEY="testing-api-key",  # pragma: allowlist secret
         ALLOWED_UPLOAD_EXTENSIONS="PDF, .docx ,xlsx",
+        ALLOWED_OFFER_EXTENSIONS="MD, txt ,.pdf",
     )
 
     assert settings.ALLOWED_UPLOAD_EXTENSIONS == [".pdf", ".docx", ".xlsx"]
+    assert settings.ALLOWED_OFFER_EXTENSIONS == [".md", ".txt", ".pdf"]
 
 
 def test_settings_parses_pipe_separated_system_rules() -> None:
@@ -104,6 +106,12 @@ def test_settings_storage_defaults() -> None:
     assert settings.SUPABASE_STORAGE_BUCKET == "rfq-documents"
     assert settings.SIGNED_DOWNLOAD_URL_TTL_S == 600
     assert settings.ALLOWED_UPLOAD_EXTENSIONS == [".pdf", ".docx", ".xlsx", ".xls"]
+    assert settings.ALLOWED_OFFER_EXTENSIONS == [".pdf", ".docx", ".xlsx", ".xls", ".md", ".txt"]
+    assert settings.TCM_REASONING_EFFORT == "high"
+    assert settings.TCM_STRUCTURED_OUTPUT == "auto"
+    assert settings.TCM_MAX_VENDORS == 6
+    assert settings.TCM_MAX_OFFER_FILES == 30
+    assert settings.TCM_MAX_INPUT_CHARS == 2_000_000
     assert not hasattr(settings, "AV_SCAN_ENABLED")  # removed with the validation hardening
     assert not hasattr(settings, "JWT_ALGORITHMS")  # removed with authentication
 

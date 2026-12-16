@@ -174,6 +174,22 @@ def test_generate_rfq_returns_201_and_persists_xlsx() -> None:
     assert "aeration blower" in llm.calls[0][0]
 
 
+def test_generate_rfq_excludes_generated_outputs_from_sources() -> None:
+    # Stored RFQ Packages *and* Compliance Matrices must never feed back in as source material.
+    project = _make_project()
+    session = _make_session(project, [_source()])
+    storage, _ = _make_storage()
+    _override(session, storage, _FakeLLM(response=_VALID_JSON))
+
+    assert _post(TestClient(app), project.id).status_code == 201
+
+    stmt = session.execute.call_args.args[0]
+    sql = str(stmt.compile(compile_kwargs={"literal_binds": True}))
+    assert "'RFQ Package'" in sql
+    assert "'Compliance Matrix'" in sql
+    assert "NOT IN" in sql
+
+
 def test_generate_rfq_fans_out_one_call_per_source_plus_merge() -> None:
     project = _make_project()
     sources = [_source(), _source(), _source()]
