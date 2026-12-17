@@ -1,6 +1,6 @@
 """Deterministic document classification from filename patterns (no I/O, no LLM).
 
-Classification follows the filename-prefix rules in the SRS (README ``F-02``). The
+Classification follows the filename-prefix rules in the SRS (``docs/SRS.md`` ``F-02``). The
 function is pure so it is cheap to unit-test and has no external dependencies.
 """
 

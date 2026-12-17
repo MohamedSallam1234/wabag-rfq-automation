@@ -1,4 +1,4 @@
-# Document Intake — Upload & Classification (PD-32)
+# Document Intake: Upload and Classification
 
 The first stage of the RFQ pipeline (`Upload → Classify → Extract → Generate`).
 Engineers upload a project's source documents (employer requirements, process

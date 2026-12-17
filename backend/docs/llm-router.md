@@ -1,4 +1,4 @@
-# LLM Router — Claude Opus 4.7 + Sonnet 4.6 (PD-00)
+# LLM Router: Claude Opus with Sonnet fallback
 
 The LLM provider layer for the RFQ automation backend. All Claude calls go
 through this router; it injects the F-04 AI Operating Rules into every request
@@ -263,8 +263,8 @@ The defaults live in `_default_system_rules()` at the top of
 even when `SYSTEM_RULES` is unset.
 
 The full canonical F-04 specification (10 rules: source-of-truth, precedence,
-confidence-based fields, hard-stop conditions, etc.) lives in the top-level
-`README.md` §F-04. The defaults currently in code are simplified placeholders
+confidence-based fields, hard-stop conditions, etc.) lives in
+[`docs/SRS.md`](../../docs/SRS.md) §F-04. The defaults currently in code are simplified placeholders
 that the team will expand to match the canonical spec.
 
 ---

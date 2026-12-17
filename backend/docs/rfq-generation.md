@@ -1,6 +1,6 @@
 # RFQ Generation (v1 — map-reduce)
 
-> Feature spec: see **F-03 / F-06** in the top-level `README.md`. This doc describes the v1
+> Feature spec: see **F-03 / F-06** in [`docs/SRS.md`](../../docs/SRS.md). This doc describes the v1
 > implementation.
 
 ## What it does
