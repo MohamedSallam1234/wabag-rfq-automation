@@ -22,7 +22,9 @@ def _fresh_cache() -> Iterator[None]:
 
 def _open_router(*model_ids: str) -> tuple[MagicMock, AsyncMock]:
     list_async = AsyncMock(
-        return_value=SimpleNamespace(data=[SimpleNamespace(id=m) for m in model_ids])
+        return_value=SimpleNamespace(
+            result=SimpleNamespace(data=[SimpleNamespace(id=m) for m in model_ids])
+        )
     )
     open_router = MagicMock()
     open_router.models.list_async = list_async
@@ -72,3 +74,12 @@ async def test_failed_lookup_returns_false_and_is_retried() -> None:
     assert await supports_structured_outputs(open_router, "openai/gpt-5.5") is False
     assert await supports_structured_outputs(open_router, "openai/gpt-5.5") is True
     assert list_async.await_count == 2  # the failure was not cached
+
+
+async def test_empty_lookup_returns_false_and_is_retried() -> None:
+    open_router, list_async = _open_router("openai/gpt-5.5")
+    list_async.side_effect = [None, list_async.return_value]
+
+    assert await supports_structured_outputs(open_router, "openai/gpt-5.5") is False
+    assert await supports_structured_outputs(open_router, "openai/gpt-5.5") is True
+    assert list_async.await_count == 2  # the empty answer was not cached

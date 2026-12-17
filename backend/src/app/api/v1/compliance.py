@@ -175,7 +175,7 @@ async def _rfq_from_upload(
     status_code=status.HTTP_201_CREATED,
     response_model=ComplianceMatrixResponse,
 )
-async def generate_compliance_matrix(  # noqa: PLR0913
+async def generate_compliance_matrix(  # noqa: PLR0913, PLR0917
     project_id: uuid.UUID,
     db: DbSession,
     storage: Storage,

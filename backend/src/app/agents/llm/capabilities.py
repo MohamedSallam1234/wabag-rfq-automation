@@ -49,7 +49,10 @@ async def _structured_output_models(open_router: OpenRouter) -> frozenset[str] |
         except (OpenRouterError, NoResponseError, httpx.HTTPError, ValidationError) as exc:
             logger.warning("could not list models supporting structured outputs: %s", exc)
             return None
-        models = frozenset(model.id for model in response.data)
+        if response is None:
+            logger.warning("model list for structured outputs came back empty")
+            return None
+        models = frozenset(model.id for model in response.result.data)
         _cache = (time.monotonic(), models)
         return models
 
