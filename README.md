@@ -4,8 +4,7 @@ An AI system that turns water treatment tender documents into ready-to-send RFQ 
 
 A senior engineer at WABAG takes 2 to 3 days to prepare one RFQ by hand. This system reads the tender documents, pulls out the equipment specs with an LLM, resolves conflicts between documents, and fills the RFQ datasheet. The aim is to cut that work down to hours.
 
-<!-- Screenshot: add a picture of the Projects dashboard or the Project detail page here -->
-<!-- ![RFQ Automation dashboard](docs/screenshot.png) -->
+![Projects dashboard](docs/screenshots/projects-dashboard.png)
 
 ## How it works
 
@@ -20,6 +19,20 @@ Upload  ->  Classify  ->  Extract  ->  Generate  ->  Compare offers
 5. Compare offers: the engineer uploads the vendors' technical offers. One LLM call checks every RFQ row against each offer and writes a Technical Compliance Matrix in Excel. Each cell gets Comply, Review, Non-Comply or N/A, with the reasoning, the source page in the offer and a confidence score.
 
 The LLM layer goes through OpenRouter, with a primary model and a fallback model (Claude by default). A router switches to the fallback on errors. When the model supports it, the compliance check asks for output that follows a JSON schema.
+
+## Screenshots
+
+A project page lists its documents, each one classified on upload. Generated RFQ packages and compliance matrices appear in the same list.
+
+![Project documents](docs/screenshots/project-documents.png)
+
+The engineer names the equipment and uploads an RFQ template. The system fills the template from the project's documents.
+
+![Generate RFQ dialog](docs/screenshots/generate-rfq.png)
+
+New projects are created from the dashboard.
+
+![Create project dialog](docs/screenshots/create-project.png)
 
 ## Tech stack
 
