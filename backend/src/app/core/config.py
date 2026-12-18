@@ -78,7 +78,7 @@ class Settings(BaseSettings):
         default_factory=lambda: [".pdf", ".docx", ".xlsx", ".xls"],
     )
 
-    # LLM (OpenRouter — Claude Opus 4.8 primary, Sonnet 4.6 fallback)
+    # LLM (OpenRouter — Claude Opus 5.5 primary, Sonnet 5.5 fallback)
     OPENROUTER_API_KEY: SecretStr = Field(default=SecretStr(""), repr=False)
     PRIMARY_MODEL: str = "anthropic/claude-opus-5.5"
     FALLBACK_MODEL: str = "anthropic/claude-sonnet-5.5"

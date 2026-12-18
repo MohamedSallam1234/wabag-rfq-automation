@@ -33,7 +33,7 @@ and falls back from Opus to Sonnet on transient failures.
                            ▼         ▼
                    ┌──────────────┐  ┌──────────────┐
                    │ ClaudeClient │  │ ClaudeClient │
-                   │  Opus 4.7    │  │  Sonnet 4.6  │
+                   │  Opus 5.5    │  │  Sonnet 5.5  │
                    └──────┬───────┘  └──────┬───────┘
                           │ shared OpenRouter SDK client
                           ▼
@@ -79,8 +79,8 @@ and falls back from Opus to Sonnet on transient failures.
 ```dotenv
 # ── LLM (OpenRouter) ─────────────────────────────────────
 OPENROUTER_API_KEY=sk-or-v1-...           # REQUIRED — get from https://openrouter.ai/keys
-PRIMARY_MODEL=anthropic/claude-opus-4.7   # optional, this is the default
-FALLBACK_MODEL=anthropic/claude-sonnet-4.6 # optional, this is the default
+PRIMARY_MODEL=anthropic/claude-opus-5.5   # optional, this is the default
+FALLBACK_MODEL=anthropic/claude-sonnet-5.5 # optional, this is the default
 
 # Optional — pipe-separated. If unset, defaults from config.py are used.
 # SYSTEM_RULES=Be concise.|Return JSON when asked.|Never invent values.
@@ -189,8 +189,8 @@ fallback against the real OpenRouter — there's no reliable way to inject a
 The router logs a warning on every fallback:
 
 ```
-WARNING app.agents.llm.router: primary LLM anthropic/claude-opus-4.7 failed
-transiently, falling back to anthropic/claude-sonnet-4.6: <error>
+WARNING app.agents.llm.router: primary LLM anthropic/claude-opus-5.5 failed
+transiently, falling back to anthropic/claude-sonnet-5.5: <error>
 ```
 
 Set `LOG_LEVEL=WARNING` (or lower) in `.env` to see these. In production you
