@@ -80,8 +80,8 @@ class Settings(BaseSettings):
 
     # LLM (OpenRouter — Claude Opus 4.8 primary, Sonnet 4.6 fallback)
     OPENROUTER_API_KEY: SecretStr = Field(default=SecretStr(""), repr=False)
-    PRIMARY_MODEL: str = "anthropic/claude-opus-4.8"
-    FALLBACK_MODEL: str = "anthropic/claude-sonnet-4.6"
+    PRIMARY_MODEL: str = "anthropic/claude-opus-5.5"
+    FALLBACK_MODEL: str = "anthropic/claude-sonnet-5.5"
     # No client-side LLM timeout: RFQ generation makes several large, long-running streamed calls
     # and OpenRouter enforces its own server-side timeout, so the SDK is invoked without
     # ``timeout_ms`` (httpx then applies no timeout — see app.agents.llm.router).
