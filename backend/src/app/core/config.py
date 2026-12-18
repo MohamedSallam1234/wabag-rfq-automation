@@ -78,8 +78,8 @@ class Settings(BaseSettings):
 
     # LLM (OpenRouter — Claude Opus 4.7 primary, Sonnet 4.6 fallback)
     OPENROUTER_API_KEY: SecretStr = Field(default=SecretStr(""), repr=False)
-    PRIMARY_MODEL: str = "anthropic/claude-opus-4.8"
-    FALLBACK_MODEL: str = "anthropic/claude-sonnet-4.6"
+    PRIMARY_MODEL: str = "anthropic/claude-opus-5.5"
+    FALLBACK_MODEL: str = "anthropic/claude-sonnet-5.5"
     # Generous default: RFQ generation makes several large LLM calls (one per source document plus
     # a merge), which can take many minutes. Per-request ceiling shared by primary/fallback.
     LLM_TIMEOUT_S: float = 1800.0
